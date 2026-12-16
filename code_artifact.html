@@ -1,0 +1,1385 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>自己誘導・相互誘導シミュレーター</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts (Inter & Noto Sans JP & JetBrains Mono) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Inter"', '"Noto Sans JP"', 'sans-serif'],
+                        mono: ['"JetBrains Mono"', 'monospace'],
+                    },
+                    colors: {
+                        slate: {
+                            850: '#151e2e',
+                            900: '#0f172a',
+                            950: '#090d16',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* カスタムスライダーのスタイル */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: transparent;
+            cursor: pointer;
+        }
+        input[type="range"]::-webkit-slider-runnable-track {
+            height: 6px;
+            border-radius: 999px;
+            background: #334155;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #38bdf8;
+            margin-top: -6px;
+            box-shadow: 0 0 10px rgba(56, 189, 248, 0.5);
+            transition: transform 0.1s, background-color 0.1s;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+            background: #7dd3fc;
+        }
+        input[type="range"]:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+        /* カスタムスクロールバー */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+        /* キャンバスのレスポンシブ設定 */
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans antialiased selection:bg-sky-500 selection:text-white min-h-screen flex flex-col">
+
+    <!-- ヘッダー -->
+    <header class="bg-slate-900/90 backdrop-blur-md border-b border-slate-800 sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-sky-500/20">
+                    <!-- コイルアイコン SVG -->
+                    <svg class="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 12h2a2 2 0 002-2V8a2 2 0 114 0v8a2 2 0 104 0v-6a2 2 0 012-2h2" />
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-base sm:text-lg font-bold tracking-tight text-white leading-tight">自己誘導・相互誘導シミュレーター</h1>
+                    <p class="text-xs text-slate-400 hidden sm:block">Self & Mutual Inductance Physics Lab</p>
+                </div>
+            </div>
+
+            <!-- 再生コントロール群 -->
+            <div class="flex items-center gap-2 sm:gap-3">
+                <button id="btn-play-pause" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 active:scale-95 text-white font-medium text-xs sm:text-sm transition shadow-md shadow-sky-900/30">
+                    <span id="icon-pause">
+                        <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zM7 8a1 1 0 012 0v4a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v4a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd"/></svg>
+                    </span>
+                    <span id="icon-play" class="hidden">
+                        <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd"/></svg>
+                    </span>
+                    <span id="text-play-pause">一時停止</span>
+                </button>
+
+                <button id="btn-reset" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 font-medium text-xs sm:text-sm border border-slate-700 transition" title="時間をリセット">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
+                    <span class="hidden md:inline">リセット</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- メインコンテンツ -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <!-- 左カラム：コントロールパネル & 理論式 (4カラム幅) -->
+        <aside class="lg:col-span-4 space-y-5 flex flex-col">
+
+            <!-- 1. 電源・波形選択カード -->
+            <section class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="text-sm font-bold uppercase tracking-wider text-slate-300 flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                        1次コイル電流 $I_1$ の波形
+                    </h2>
+                </div>
+
+                <!-- 波形選択ボタングリッド -->
+                <div class="grid grid-cols-3 gap-2 mb-4" id="waveform-buttons">
+                    <button data-wave="dc" class="wave-btn px-2.5 py-2.5 rounded-xl text-xs font-semibold border transition flex flex-col items-center justify-center gap-1 bg-slate-800/60 border-slate-700 text-slate-300 hover:bg-slate-800">
+                        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 16h5V8h13"/></svg>
+                        <span>直流 (DC)</span>
+                    </button>
+                    <button data-wave="sine" class="wave-btn active px-2.5 py-2.5 rounded-xl text-xs font-semibold border transition flex flex-col items-center justify-center gap-1 bg-sky-500/20 border-sky-500 text-sky-300">
+                        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12c2.5-6 5-6 7.5 0s5 6 7.5 0 5-6 5-6"/></svg>
+                        <span>正弦波</span>
+                    </button>
+                    <button data-wave="square" class="wave-btn px-2.5 py-2.5 rounded-xl text-xs font-semibold border transition flex flex-col items-center justify-center gap-1 bg-slate-800/60 border-slate-700 text-slate-300 hover:bg-slate-800">
+                        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12V6h6v12h6V6h6v6"/></svg>
+                        <span>矩形波</span>
+                    </button>
+                    <button data-wave="triangle" class="wave-btn px-2.5 py-2.5 rounded-xl text-xs font-semibold border transition flex flex-col items-center justify-center gap-1 bg-slate-800/60 border-slate-700 text-slate-300 hover:bg-slate-800">
+                        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12l5-6 10 12 5-6"/></svg>
+                        <span>三角波</span>
+                    </button>
+                    <button data-wave="sawtooth" class="wave-btn px-2.5 py-2.5 rounded-xl text-xs font-semibold border transition flex flex-col items-center justify-center gap-1 bg-slate-800/60 border-slate-700 text-slate-300 hover:bg-slate-800">
+                        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 16L13 6v12l8-8"/></svg>
+                        <span>ノコギリ波</span>
+                    </button>
+                </div>
+
+                <!-- 直流モード専用スイッチパネル -->
+                <div id="dc-control-panel" class="hidden bg-slate-950/80 border border-slate-800 rounded-xl p-3.5 mb-2">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <div class="text-xs font-semibold text-slate-200">直流回路スイッチ</div>
+                            <div class="text-[11px] text-slate-400">切替時の過渡現象を観察できます</div>
+                        </div>
+                        <button id="btn-dc-switch" class="relative inline-flex items-center gap-2 px-4 py-2 rounded-xl font-bold text-xs transition-all duration-200 bg-rose-600/20 text-rose-400 border border-rose-500/40 hover:bg-rose-600/30">
+                            <span id="dc-led" class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+                            <span id="dc-switch-label">スイッチ OFF</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 電源パラメータスライダー -->
+                <div class="space-y-4 pt-2">
+                    <!-- 電流振幅 I0 -->
+                    <div>
+                        <div class="flex justify-between text-xs mb-1.5">
+                            <label for="slider-i0" class="text-slate-300 font-medium">電流の大きさ (振幅 $I_0$)</label>
+                            <span class="font-mono font-bold text-amber-400"><span id="val-i0">2.0</span> A</span>
+                        </div>
+                        <input type="range" id="slider-i0" min="0.5" max="5.0" step="0.1" value="2.0" class="w-full">
+                    </div>
+
+                    <!-- 周波数 f -->
+                    <div id="freq-control-group">
+                        <div class="flex justify-between text-xs mb-1.5">
+                            <label for="slider-freq" class="text-slate-300 font-medium">周波数 ($f$)</label>
+                            <span class="font-mono font-bold text-sky-400"><span id="val-freq">1.0</span> Hz</span>
+                        </div>
+                        <input type="range" id="slider-freq" min="0.2" max="3.0" step="0.1" value="1.0" class="w-full">
+                    </div>
+                </div>
+            </section>
+
+            <!-- 2. コイル・結合パラメータカード -->
+            <section class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl space-y-4">
+                <h2 class="text-sm font-bold uppercase tracking-wider text-slate-300 flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                    コイル・磁気結合パラメータ
+                </h2>
+
+                <!-- コイル1 自己インダクタンス L1 -->
+                <div>
+                    <div class="flex justify-between text-xs mb-1.5">
+                        <label for="slider-l1" class="text-slate-300 font-medium">コイル1 自己インダクタンス ($L_1$)</label>
+                        <span class="font-mono font-bold text-rose-400"><span id="val-l1">0.40</span> H</span>
+                    </div>
+                    <input type="range" id="slider-l1" min="0.10" max="1.00" step="0.05" value="0.40" class="w-full">
+                </div>
+
+                <!-- コイル2 自己インダクタンス L2 -->
+                <div>
+                    <div class="flex justify-between text-xs mb-1.5">
+                        <label for="slider-l2" class="text-slate-300 font-medium">コイル2 自己インダクタンス ($L_2$)</label>
+                        <span class="font-mono font-bold text-emerald-400"><span id="val-l2">0.40</span> H</span>
+                    </div>
+                    <input type="range" id="slider-l2" min="0.10" max="1.00" step="0.05" value="0.40" class="w-full">
+                </div>
+
+                <!-- 結合係数 k -->
+                <div>
+                    <div class="flex justify-between text-xs mb-1.5">
+                        <label for="slider-k" class="text-slate-300 font-medium">結合係数 ($k$)</label>
+                        <span class="font-mono font-bold text-indigo-400"><span id="val-k">0.75</span></span>
+                    </div>
+                    <input type="range" id="slider-k" min="0.00" max="1.00" step="0.05" value="0.75" class="w-full">
+                    <div class="flex justify-between text-[10px] text-slate-500 mt-1">
+                        <span>0.0 (無結合・離れている)</span>
+                        <span>1.0 (密結合・鉄心あり)</span>
+                    </div>
+                </div>
+
+                <!-- 相互インダクタンス M 自動計算結果ボックス -->
+                <div class="bg-slate-950/90 border border-indigo-500/30 rounded-xl p-3.5 flex items-center justify-between">
+                    <div>
+                        <div class="text-xs font-semibold text-indigo-300">相互インダクタンス ($M$)</div>
+                        <div class="text-[11px] font-mono text-slate-400 mt-0.5">$M = k\sqrt{L_1 L_2}$</div>
+                    </div>
+                    <div class="text-right">
+                        <span id="val-m" class="text-xl font-mono font-bold text-indigo-400">0.300</span>
+                        <span class="text-xs font-mono text-slate-400 ml-0.5">H</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 3. 物理公式と瞬時値モニター -->
+            <section class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl flex-1">
+                <h2 class="text-sm font-bold uppercase tracking-wider text-slate-300 flex items-center gap-2 mb-3">
+                    <span class="w-2 h-2 rounded-full bg-sky-400"></span>
+                    物理公式 ＆ リアルタイム計測
+                </h2>
+
+                <div class="space-y-2.5">
+                    <!-- I1 モニター -->
+                    <div class="bg-slate-950/70 border border-slate-800/80 rounded-xl p-3 flex items-center justify-between">
+                        <div>
+                            <div class="text-xs font-bold text-amber-400">1次電流 $I_1(t)$</div>
+                            <div class="text-[11px] text-slate-400">磁束 $\Phi \propto L_1 I_1$ を生成</div>
+                        </div>
+                        <div class="text-right font-mono">
+                            <div class="text-sm font-bold text-amber-300"><span id="readout-i1">+0.00</span> A</div>
+                            <div class="text-[10px] text-slate-500">Peak: <span id="peak-i1">2.00</span> A</div>
+                        </div>
+                    </div>
+
+                    <!-- V1 モニター -->
+                    <div class="bg-slate-950/70 border border-slate-800/80 rounded-xl p-3 flex items-center justify-between">
+                        <div>
+                            <div class="text-xs font-bold text-rose-400">自己誘導起電力 $V_1(t)$</div>
+                            <div class="text-[11px] font-mono text-slate-400">$V_1 = -L_1 \frac{dI_1}{dt}$</div>
+                        </div>
+                        <div class="text-right font-mono">
+                            <div class="text-sm font-bold text-rose-300"><span id="readout-v1">+0.00</span> V</div>
+                            <div class="text-[10px] text-slate-500">Peak: <span id="peak-v1">0.00</span> V</div>
+                        </div>
+                    </div>
+
+                    <!-- V2 モニター -->
+                    <div class="bg-slate-950/70 border border-slate-800/80 rounded-xl p-3 flex items-center justify-between">
+                        <div>
+                            <div class="text-xs font-bold text-emerald-400">相互誘導起電力 $V_2(t)$</div>
+                            <div class="text-[11px] font-mono text-slate-400">$V_2 = -M \frac{dI_1}{dt}$</div>
+                        </div>
+                        <div class="text-right font-mono">
+                            <div class="text-sm font-bold text-emerald-300"><span id="readout-v2">+0.00</span> V</div>
+                            <div class="text-[10px] text-slate-500">Peak: <span id="peak-v2">0.00</span> V</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- レンツの法則ワンポイント解説 -->
+                <div class="mt-4 p-3 rounded-xl bg-sky-950/30 border border-sky-800/40 text-xs text-slate-300 leading-relaxed">
+                    <span class="font-bold text-sky-400">レンツの法則：</span> 誘導起電力 $V_1, V_2$ は、電流 $I_1$（磁束）の<span class="underline decoration-sky-500">時間変化率 $\frac{dI_1}{dt}$</span> に比例し、その変化を妨げる向き（マイナス符号）に生じます。
+                </div>
+            </section>
+
+        </aside>
+
+        <!-- 右カラム：物理アニメーション & 3連リアルタイム波形グラフ (8カラム幅) -->
+        <div class="lg:col-span-8 space-y-6 flex flex-col">
+
+            <!-- 上部：物理ビジュアルシミュレーション（コイル・磁力線・起電力メーター） -->
+            <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <h2 class="text-sm font-bold uppercase tracking-wider text-slate-300 flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-indigo-400"></span>
+                        物理モデル・磁束アニメーション
+                    </h2>
+                    <div class="flex items-center gap-4 text-xs text-slate-400">
+                        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></span>1次電流 $I_1$</span>
+                        <span class="flex items-center gap-1.5"><span class="w-2.5 h-0.5 bg-cyan-400 inline-block"></span>磁力線 $\Phi$</span>
+                        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-400 inline-block"></span>誘導起電力 $V_2$</span>
+                    </div>
+                </div>
+
+                <!-- 物理アニメーション用キャンバスコンテナ -->
+                <div class="relative w-full h-64 sm:h-72 bg-slate-950 rounded-xl border border-slate-800 overflow-hidden">
+                    <canvas id="physics-canvas"></canvas>
+                </div>
+            </section>
+
+            <!-- 下部：3連オシロスコープ（リアルタイム波形グラフ） -->
+            <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl flex-1 flex flex-col">
+                <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+                    <h2 class="text-sm font-bold uppercase tracking-wider text-slate-300 flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-rose-400"></span>
+                        リアルタイム波形オシロスコープ
+                    </h2>
+
+                    <!-- 表示コントロール（時間軸・再生速度） -->
+                    <div class="flex flex-wrap items-center gap-3 text-xs">
+                        <div class="flex items-center gap-1.5 bg-slate-950 px-2.5 py-1.5 rounded-lg border border-slate-800">
+                            <span class="text-slate-400">再生速度:</span>
+                            <select id="select-speed" class="bg-transparent text-sky-400 font-mono font-bold focus:outline-none cursor-pointer">
+                                <option value="0.25" class="bg-slate-900">0.25x (スロー)</option>
+                                <option value="0.5" class="bg-slate-900">0.5x</option>
+                                <option value="1.0" selected class="bg-slate-900">1.0x (標準)</option>
+                                <option value="1.5" class="bg-slate-900">1.5x</option>
+                            </select>
+                        </div>
+                        <div class="flex items-center gap-1.5 bg-slate-950 px-2.5 py-1.5 rounded-lg border border-slate-800">
+                            <span class="text-slate-400">時間幅:</span>
+                            <select id="select-timespan" class="bg-transparent text-sky-400 font-mono font-bold focus:outline-none cursor-pointer">
+                                <option value="2.0" class="bg-slate-900">2.0 秒</option>
+                                <option value="4.0" selected class="bg-slate-900">4.0 秒</option>
+                                <option value="8.0" class="bg-slate-900">8.0 秒</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <p class="text-[11px] text-slate-400 mb-2">
+                    ※ グラフ上にマウスカーソルを合わせる（またはタップする）と、任意の時刻における瞬時値を読み取れます。
+                </p>
+
+                <!-- グラフキャンバスコンテナ -->
+                <div class="relative w-full flex-1 min-h-[420px] sm:min-h-[460px] bg-slate-950 rounded-xl border border-slate-800 overflow-hidden cursor-crosshair">
+                    <canvas id="scope-canvas"></canvas>
+                </div>
+            </section>
+
+        </div>
+    </main>
+
+    <script>
+        /**
+         * 自己誘導・相互誘導シミュレーター メインロジック
+         * 物理演算（RL過渡応答を含む連続的な電流変化とその時間微分）と
+         * Canvasによる2Dリアルタイム可視化（物理イラスト＋3連波形スコープ）を行います。
+         */
+
+        // ==========================================
+        // 1. シミュレーション状態管理 (State)
+        // ==========================================
+        const state = {
+            isPlaying: true,
+            simTime: 0,              // シミュレーション経過時間 [s]
+            speed: 1.0,              // 再生速度倍率
+            timeSpan: 4.0,           // グラフの横軸表示時間幅 [s]
+
+            // 入力パラメータ
+            waveType: 'sine',        // 'dc' | 'sine' | 'square' | 'triangle' | 'sawtooth'
+            dcSwitchOn: false,       // 直流スイッチ状態
+            I0: 2.0,                 // 電流振幅 [A]
+            freq: 1.0,               // 周波数 [Hz]
+            L1: 0.40,                // コイル1 自己インダクタンス [H]
+            L2: 0.40,                // コイル2 自己インダクタンス [H]
+            k: 0.75,                 // 結合係数 [0.00 - 1.00]
+            M: 0.30,                 // 相互インダクタンス [H] (自動計算)
+
+            // 物理状態変数（過渡応答を含む実際の電流 I1 とその微分 dI1/dt）
+            currentI1: 0.0,
+            dI1dt: 0.0,
+            V1: 0.0,
+            V2: 0.0,
+
+            // ピーク値記録（UI表示およびグラフのオートスケール補助用）
+            peakI1: 2.0,
+            peakV1: 0.0,
+            peakV2: 0.0,
+
+            // 履歴データバッファ [{ t, I1, V1, V2 }, ...]
+            history: [],
+
+            // グラフホバー（カーソル読み取り）状態
+            hover: {
+                active: false,
+                x: 0,
+                y: 0
+            },
+
+            // アニメーション用位相（電流粒子の移動用）
+            chargePhase: 0
+        };
+
+        // ==========================================
+        // 2. DOM要素の取得とイベントリスナー設定
+        // ==========================================
+        const dom = {
+            btnPlayPause: document.getElementById('btn-play-pause'),
+            iconPause: document.getElementById('icon-pause'),
+            iconPlay: document.getElementById('icon-play'),
+            textPlayPause: document.getElementById('text-play-pause'),
+            btnReset: document.getElementById('btn-reset'),
+
+            waveButtons: document.querySelectorAll('.wave-btn'),
+            dcPanel: document.getElementById('dc-control-panel'),
+            btnDcSwitch: document.getElementById('btn-dc-switch'),
+            dcLed: document.getElementById('dc-led'),
+            dcSwitchLabel: document.getElementById('dc-switch-label'),
+
+            sliderI0: document.getElementById('slider-i0'),
+            valI0: document.getElementById('val-i0'),
+            freqGroup: document.getElementById('freq-control-group'),
+            sliderFreq: document.getElementById('slider-freq'),
+            valFreq: document.getElementById('val-freq'),
+
+            sliderL1: document.getElementById('slider-l1'),
+            valL1: document.getElementById('val-l1'),
+            sliderL2: document.getElementById('slider-l2'),
+            valL2: document.getElementById('val-l2'),
+            sliderK: document.getElementById('slider-k'),
+            valK: document.getElementById('val-k'),
+            valM: document.getElementById('val-m'),
+
+            readoutI1: document.getElementById('readout-i1'),
+            readoutV1: document.getElementById('readout-v1'),
+            readoutV2: document.getElementById('readout-v2'),
+            peakI1: document.getElementById('peak-i1'),
+            peakV1: document.getElementById('peak-v1'),
+            peakV2: document.getElementById('peak-v2'),
+
+            selectSpeed: document.getElementById('select-speed'),
+            selectTimespan: document.getElementById('select-timespan'),
+
+            physicsCanvas: document.getElementById('physics-canvas'),
+            scopeCanvas: document.getElementById('scope-canvas')
+        };
+
+        // 相互インダクタンス M = k * sqrt(L1 * L2) の更新
+        function updateMutualInductance() {
+            state.M = state.k * Math.sqrt(state.L1 * state.L2);
+            dom.valM.textContent = state.M.toFixed(3);
+            resetPeaks();
+        }
+
+        function resetPeaks() {
+            state.peakI1 = state.I0;
+            state.peakV1 = 0;
+            state.peakV2 = 0;
+        }
+
+        // 再生 / 一時停止ボタン
+        dom.btnPlayPause.addEventListener('click', () => {
+            state.isPlaying = !state.isPlaying;
+            if (state.isPlaying) {
+                dom.iconPause.classList.remove('hidden');
+                dom.iconPlay.classList.add('hidden');
+                dom.textPlayPause.textContent = '一時停止';
+                dom.btnPlayPause.classList.replace('bg-emerald-600', 'bg-sky-600');
+                dom.btnPlayPause.classList.replace('hover:bg-emerald-500', 'hover:bg-sky-500');
+            } else {
+                dom.iconPause.classList.add('hidden');
+                dom.iconPlay.classList.remove('hidden');
+                dom.textPlayPause.textContent = '再開';
+                dom.btnPlayPause.classList.replace('bg-sky-600', 'bg-emerald-600');
+                dom.btnPlayPause.classList.replace('hover:bg-sky-500', 'hover:bg-emerald-500');
+            }
+        });
+
+        // リセットボタン
+        dom.btnReset.addEventListener('click', () => {
+            state.simTime = 0;
+            state.history = [];
+            state.dcSwitchOn = false;
+            updateDcSwitchUI();
+            state.currentI1 = 0;
+            state.dI1dt = 0;
+            state.V1 = 0;
+            state.V2 = 0;
+            resetPeaks();
+        });
+
+        // 波形選択ボタン
+        dom.waveButtons.forEach(btn => {
+            btn.addEventListener('click', () => {
+                const wave = btn.getAttribute('data-wave');
+                state.waveType = wave;
+
+                // ボタンスタイルの切り替え
+                dom.waveButtons.forEach(b => {
+                    b.className = 'wave-btn px-2.5 py-2.5 rounded-xl text-xs font-semibold border transition flex flex-col items-center justify-center gap-1 bg-slate-800/60 border-slate-700 text-slate-300 hover:bg-slate-800';
+                });
+                btn.className = 'wave-btn active px-2.5 py-2.5 rounded-xl text-xs font-semibold border transition flex flex-col items-center justify-center gap-1 bg-sky-500/20 border-sky-500 text-sky-300 shadow-inner';
+
+                // 直流モードと交流モードのUI切り替え
+                if (wave === 'dc') {
+                    dom.dcPanel.classList.remove('hidden');
+                    dom.sliderFreq.disabled = true;
+                    dom.freqGroup.classList.add('opacity-50');
+                } else {
+                    dom.dcPanel.classList.add('hidden');
+                    dom.sliderFreq.disabled = false;
+                    dom.freqGroup.classList.remove('opacity-50');
+                }
+                resetPeaks();
+            });
+        });
+
+        // 直流スイッチON/OFFボタン
+        function updateDcSwitchUI() {
+            if (state.dcSwitchOn) {
+                dom.btnDcSwitch.className = 'relative inline-flex items-center gap-2 px-4 py-2 rounded-xl font-bold text-xs transition-all duration-200 bg-emerald-600/25 text-emerald-300 border border-emerald-500 shadow-lg shadow-emerald-900/30';
+                dom.dcLed.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse';
+                dom.dcSwitchLabel.textContent = 'スイッチ ON';
+            } else {
+                dom.btnDcSwitch.className = 'relative inline-flex items-center gap-2 px-4 py-2 rounded-xl font-bold text-xs transition-all duration-200 bg-rose-600/20 text-rose-400 border border-rose-500/40 hover:bg-rose-600/30';
+                dom.dcLed.className = 'w-2.5 h-2.5 rounded-full bg-rose-500';
+                dom.dcSwitchLabel.textContent = 'スイッチ OFF';
+            }
+        }
+
+        dom.btnDcSwitch.addEventListener('click', () => {
+            state.dcSwitchOn = !state.dcSwitchOn;
+            updateDcSwitchUI();
+            // 一時停止中にスイッチを押した場合も、動きが見やすいように自動再開する
+            if (!state.isPlaying) {
+                dom.btnPlayPause.click();
+            }
+        });
+
+        // 各スライダーのイベント
+        dom.sliderI0.addEventListener('input', (e) => {
+            state.I0 = parseFloat(e.target.value);
+            dom.valI0.textContent = state.I0.toFixed(1);
+            resetPeaks();
+        });
+
+        dom.sliderFreq.addEventListener('input', (e) => {
+            state.freq = parseFloat(e.target.value);
+            dom.valFreq.textContent = state.freq.toFixed(1);
+            resetPeaks();
+        });
+
+        dom.sliderL1.addEventListener('input', (e) => {
+            state.L1 = parseFloat(e.target.value);
+            dom.valL1.textContent = state.L1.toFixed(2);
+            updateMutualInductance();
+        });
+
+        dom.sliderL2.addEventListener('input', (e) => {
+            state.L2 = parseFloat(e.target.value);
+            dom.valL2.textContent = state.L2.toFixed(2);
+            updateMutualInductance();
+        });
+
+        dom.sliderK.addEventListener('input', (e) => {
+            state.k = parseFloat(e.target.value);
+            dom.valK.textContent = state.k.toFixed(2);
+            updateMutualInductance();
+        });
+
+        dom.selectSpeed.addEventListener('change', (e) => {
+            state.speed = parseFloat(e.target.value);
+        });
+
+        dom.selectTimespan.addEventListener('change', (e) => {
+            state.timeSpan = parseFloat(e.target.value);
+        });
+
+        // オシロスコープのホバー・タッチイベント
+        function updateHoverPosition(clientX, clientY) {
+            const rect = dom.scopeCanvas.getBoundingClientRect();
+            state.hover.active = true;
+            state.hover.x = clientX - rect.left;
+            state.hover.y = clientY - rect.top;
+        }
+
+        dom.scopeCanvas.addEventListener('mousemove', (e) => {
+            updateHoverPosition(e.clientX, e.clientY);
+        });
+        dom.scopeCanvas.addEventListener('mouseleave', () => {
+            state.hover.active = false;
+        });
+        dom.scopeCanvas.addEventListener('touchstart', (e) => {
+            if (e.touches.length > 0) {
+                updateHoverPosition(e.touches[0].clientX, e.touches[0].clientY);
+            }
+        }, { passive: true });
+        dom.scopeCanvas.addEventListener('touchmove', (e) => {
+            if (e.touches.length > 0) {
+                updateHoverPosition(e.touches[0].clientX, e.touches[0].clientY);
+            }
+        }, { passive: true });
+        dom.scopeCanvas.addEventListener('touchend', () => {
+            state.hover.active = false;
+        });
+
+        // ==========================================
+        // 3. 物理演算モデル (Physics Engine)
+        // ==========================================
+        /**
+         * 目標電流波形を計算し、RL回路の過渡応答（1次遅れ系）を通して
+         * 物理的に自然かつ視認性の高い電流 I1(t) と微分 dI1/dt を計算します。
+         * これにより、直流スイッチのON/OFFや矩形波・ノコギリ波の不連続点でも
+         * 無限大に発散せず、美しいスパイク状の誘導起電力波形が得られます。
+         */
+        function stepPhysics(dt) {
+            // サブステップ分割で数値積分（オイラー法）の精度と安定性を確保
+            const subSteps = 10;
+            const subDt = dt / subSteps;
+
+            // RL回路の時定数 tau = L1 / R_eff
+            // 視覚的にスパイク波形が観察しやすいよう、実効抵抗 R_eff を調整
+            const R_eff = 12.0; // [Ω]
+            const tau = Math.max(0.015, state.L1 / R_eff);
+
+            for (let s = 0; s < subSteps; s++) {
+                state.simTime += subDt;
+                const t = state.simTime;
+                const f = state.freq;
+                const I0 = state.I0;
+
+                // 位相 [0, 1)
+                const phase = (t * f) % 1.0;
+
+                if (state.waveType === 'dc') {
+                    // 直流：スイッチONなら目標値 I0、OFFなら 0
+                    const targetI = state.dcSwitchOn ? I0 : 0.0;
+                    // dI/dt = (I_target - I) / tau
+                    state.dI1dt = (targetI - state.currentI1) / tau;
+                    state.currentI1 += state.dI1dt * subDt;
+                } 
+                else if (state.waveType === 'sine') {
+                    // 正弦波：解析的な微分と一致させるため直接計算
+                    const omega = 2 * Math.PI * f;
+                    state.currentI1 = I0 * Math.sin(omega * t);
+                    state.dI1dt = I0 * omega * Math.cos(omega * t);
+                } 
+                else if (state.waveType === 'triangle') {
+                    // 三角波：傾きが一定の区間が交互に現れるため、起電力は矩形波になる
+                    // phase: 0->0.25 (0 to I0), 0.25->0.75 (I0 to -I0), 0.75->1.0 (-I0 to 0)
+                    let targetI = 0;
+                    if (phase < 0.25) {
+                        targetI = I0 * (phase / 0.25);
+                    } else if (phase < 0.75) {
+                        targetI = I0 * (1 - 2 * (phase - 0.25) / 0.5);
+                    } else {
+                        targetI = I0 * (-1 + (phase - 0.75) / 0.25);
+                    }
+                    // 角の丸みを最小限にするため短い時定数で追従
+                    const triTau = 0.006;
+                    state.dI1dt = (targetI - state.currentI1) / triTau;
+                    state.currentI1 += state.dI1dt * subDt;
+                } 
+                else if (state.waveType === 'square') {
+                    // 矩形波：立ち上がり/立ち下がりで過渡応答によるスパイク起電力を生成
+                    const targetI = phase < 0.5 ? I0 : -I0;
+                    state.dI1dt = (targetI - state.currentI1) / tau;
+                    state.currentI1 += state.dI1dt * subDt;
+                } 
+                else if (state.waveType === 'sawtooth') {
+                    // ノコギリ波：緩やかな上昇（一定の小さな負の起電力）と急激な立ち下がり（大きな正のスパイク起電力）
+                    const targetI = I0 * (2 * phase - 1);
+                    const sawTau = Math.max(0.012, tau * 0.7);
+                    state.dI1dt = (targetI - state.currentI1) / sawTau;
+                    state.currentI1 += state.dI1dt * subDt;
+                }
+            }
+
+            // ファラデー・レンツの法則による誘導起電力の計算
+            state.V1 = -state.L1 * state.dI1dt;
+            state.V2 = -state.M * state.dI1dt;
+
+            // 荷電粒子アニメーション位相の更新
+            state.chargePhase += state.currentI1 * dt * 28;
+
+            // ピーク値の更新（徐々に減衰させつつ最大値を保持）
+            if (Math.abs(state.currentI1) > state.peakI1) state.peakI1 = Math.abs(state.currentI1);
+            if (Math.abs(state.V1) > state.peakV1) state.peakV1 = Math.abs(state.V1);
+            if (Math.abs(state.V2) > state.peakV2) state.peakV2 = Math.abs(state.V2);
+
+            // 履歴バッファに追加
+            state.history.push({
+                t: state.simTime,
+                I1: state.currentI1,
+                V1: state.V1,
+                V2: state.V2
+            });
+
+            // 表示時間幅より古いデータを削除（余裕を持って最大10秒分保持）
+            const maxKeepTime = 10.0;
+            while (state.history.length > 0 && (state.simTime - state.history[0].t) > maxKeepTime) {
+                state.history.shift();
+            }
+        }
+
+        // ==========================================
+        // 4. 物理アニメーション描画 (Physics Canvas)
+        // ==========================================
+        function drawPhysicsScene() {
+            const canvas = dom.physicsCanvas;
+            const dpr = window.devicePixelRatio || 1;
+            const rect = canvas.getBoundingClientRect();
+            if (rect.width === 0 || rect.height === 0) return;
+
+            if (canvas.width !== Math.floor(rect.width * dpr) || canvas.height !== Math.floor(rect.height * dpr)) {
+                canvas.width = Math.floor(rect.width * dpr);
+                canvas.height = Math.floor(rect.height * dpr);
+            }
+
+            const ctx = canvas.getContext('2d');
+            ctx.save();
+            ctx.scale(dpr, dpr);
+
+            const W = rect.width;
+            const H = rect.height;
+
+            // 背景グリッド（実験室風）
+            ctx.fillStyle = '#090d16';
+            ctx.fillRect(0, 0, W, H);
+
+            ctx.strokeStyle = 'rgba(30, 41, 59, 0.45)';
+            ctx.lineWidth = 1;
+            const gridSize = 24;
+            for (let x = 0; x < W; x += gridSize) {
+                ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+            }
+            for (let y = 0; y < H; y += gridSize) {
+                ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+            }
+
+            const centerY = H * 0.52;
+            const centerX = W * 0.5;
+
+            // 結合係数 k に応じてコイル間の距離を変化させる
+            // k=1.0 で最も近く、k=0.0 で離れる
+            const minGap = Math.min(70, W * 0.12);
+            const maxGap = Math.min(210, W * 0.36);
+            const gap = maxGap - state.k * (maxGap - minGap);
+
+            const coilWidth = Math.min(95, W * 0.16);
+            const coilHeight = Math.min(110, H * 0.44);
+
+            const coil1X = centerX - gap / 2 - coilWidth / 2;
+            const coil2X = centerX + gap / 2 + coilWidth / 2;
+
+            // ------------------------------------------
+            // A. 鉄心（フェライトコア）の描画（k > 0.3 で表示、k が高いほど濃く太くなる）
+            // ------------------------------------------
+            if (state.k > 0.25) {
+                const coreAlpha = Math.min(1, (state.k - 0.25) / 0.75);
+                const coreLength = (coil2X - coil1X) + coilWidth + 46;
+                const coreHeight = coilHeight * 0.52;
+
+                ctx.save();
+                ctx.globalAlpha = coreAlpha * 0.85;
+                const coreGrad = ctx.createLinearGradient(0, centerY - coreHeight / 2, 0, centerY + coreHeight / 2);
+                coreGrad.addColorStop(0, '#334155');
+                coreGrad.addColorStop(0.5, '#64748b');
+                coreGrad.addColorStop(1, '#1e293b');
+
+                ctx.fillStyle = coreGrad;
+                ctx.beginPath();
+                ctx.roundRect(centerX - coreLength / 2, centerY - coreHeight / 2, coreLength, coreHeight, 8);
+                ctx.fill();
+                ctx.strokeStyle = '#94a3b8';
+                ctx.lineWidth = 1;
+                ctx.stroke();
+
+                // コアのラベル
+                if (state.k >= 0.75) {
+                    ctx.fillStyle = 'rgba(226, 232, 240, 0.7)';
+                    ctx.font = '600 10px "Noto Sans JP", sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.fillText('鉄心 (強磁性体)', centerX, centerY + 3);
+                }
+                ctx.restore();
+            }
+
+            // ------------------------------------------
+            // B. 磁束（磁力線）の描画
+            // ------------------------------------------
+            // コイル1の磁束密度は L1 * I1 に比例
+            const fluxStrength = (state.L1 * state.currentI1) / 2.5; // 正規化された磁束強度
+            const absFlux = Math.abs(fluxStrength);
+            const fluxDir = fluxStrength >= 0 ? 1 : -1;
+
+            if (absFlux > 0.02) {
+                const numLines = Math.min(7, Math.max(1, Math.round(absFlux * 5)));
+                ctx.save();
+                ctx.strokeStyle = `rgba(34, 211, 238, ${Math.min(0.85, 0.25 + absFlux * 0.5)})`;
+                ctx.lineWidth = Math.min(2.8, 1.2 + absFlux * 1.2);
+
+                for (let i = 0; i < numLines; i++) {
+                    // -1 から +1 の範囲に配置
+                    const normOffset = numLines === 1 ? 0 : (i / (numLines - 1)) * 2 - 1;
+                    const yOffset = normOffset * (coilHeight * 0.36);
+
+                    // 中心の磁力線はコイル2まで貫き、外側の磁力線は k が小さいと手前でループする
+                    const reachFactor = 1.0 - Math.abs(normOffset) * (1.0 - state.k) * 0.85;
+                    const startX = coil1X - coilWidth * 0.65;
+                    const endX = coil1X + (coil2X - coil1X + coilWidth * 0.65) * reachFactor;
+
+                    ctx.beginPath();
+                    ctx.moveTo(startX, centerY + yOffset);
+                    // 少し膨らむベジェ曲線
+                    const spread = yOffset * (1.35 - state.k * 0.3);
+                    ctx.bezierCurveTo(
+                        centerX - gap * 0.2, centerY + spread,
+                        centerX + gap * 0.2, centerY + spread,
+                        endX, centerY + yOffset
+                    );
+                    ctx.stroke();
+
+                    // 磁力線の向きを示す矢印（アニメーション移動）
+                    const arrowT = ((state.simTime * 0.8 * fluxDir) % 1 + 1) % 1;
+                    const arrowX = startX + (endX - startX) * (0.2 + 0.6 * arrowT);
+                    const arrowY = centerY + (yOffset + spread) * 0.5;
+                    drawArrowHead(ctx, arrowX, arrowY, fluxDir > 0 ? 0 : Math.PI, 6, '#22d3ee');
+                }
+                ctx.restore();
+            }
+
+            // ------------------------------------------
+            // C. コイル1（1次コイル）と外部回路の描画
+            // ------------------------------------------
+            const turns1 = Math.max(4, Math.round(state.L1 * 10));
+            drawCoilAndCircuit(ctx, {
+                cx: coil1X,
+                cy: centerY,
+                w: coilWidth,
+                h: coilHeight,
+                turns: turns1,
+                color: '#f43f5e',       // ローズレッド
+                wireColor: '#fb7185',
+                label: `コイル1 (L₁=${state.L1.toFixed(2)}H)`,
+                subLabel: state.waveType === 'dc' ? '直流電源' : '交流信号源',
+                current: state.currentI1,
+                voltage: state.V1,
+                isPrimary: true,
+                W, H
+            });
+
+            // ------------------------------------------
+            // D. コイル2（2次コイル）と誘導起電力計の描画
+            // ------------------------------------------
+            const turns2 = Math.max(4, Math.round(state.L2 * 10));
+            drawCoilAndCircuit(ctx, {
+                cx: coil2X,
+                cy: centerY,
+                w: coilWidth,
+                h: coilHeight,
+                turns: turns2,
+                color: '#10b981',       // エメラルドグリーン
+                wireColor: '#34d399',
+                label: `コイル2 (L₂=${state.L2.toFixed(2)}H)`,
+                subLabel: '誘導起電力 V₂',
+                current: -state.V2 * 0.2, // 負荷抵抗を仮定した微弱誘導電流の視覚化
+                voltage: state.V2,
+                isPrimary: false,
+                W, H
+            });
+
+            // ------------------------------------------
+            // E. 中央上部に結合係数 k と距離インジケーター表示
+            // ------------------------------------------
+            ctx.save();
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+            ctx.strokeStyle = 'rgba(99, 102, 241, 0.4)';
+            ctx.lineWidth = 1;
+            const badgeW = 140;
+            const badgeH = 26;
+            ctx.beginPath();
+            ctx.roundRect(centerX - badgeW / 2, 12, badgeW, badgeH, 13);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#a5b4fc';
+            ctx.font = 'bold 11px "JetBrains Mono", monospace';
+            ctx.textAlign = 'center';
+            ctx.fillText(`結合係数 k = ${state.k.toFixed(2)}`, centerX, 29);
+            ctx.restore();
+
+            ctx.restore();
+        }
+
+        // 矢印の先端を描画するヘルパー関数
+        function drawArrowHead(ctx, x, y, angle, size, color) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(angle);
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.moveTo(size, 0);
+            ctx.lineTo(-size * 0.7, -size * 0.6);
+            ctx.lineTo(-size * 0.7, size * 0.6);
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+        }
+
+        // コイル本体・リード線・電源/電圧計ボックスを描画
+        function drawCoilAndCircuit(ctx, opts) {
+            const { cx, cy, w, h, turns, color, wireColor, label, current, voltage, isPrimary, H } = opts;
+            const left = cx - w / 2;
+            const right = cx + w / 2;
+            const top = cy - h / 2;
+            const bottom = cy + h / 2;
+
+            ctx.save();
+
+            // 下部の外部回路ループ（電源または電圧計へ接続）
+            const loopBottom = Math.min(H - 22, bottom + 48);
+            ctx.strokeStyle = '#475569';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.moveTo(left, bottom - 8);
+            ctx.lineTo(left, loopBottom);
+            ctx.lineTo(right, loopBottom);
+            ctx.lineTo(right, bottom - 8);
+            ctx.stroke();
+
+            // 電流または誘導起電力による粒子の流れアニメーション
+            const flowVal = isPrimary ? current : voltage * 0.35;
+            if (Math.abs(flowVal) > 0.05) {
+                const particleColor = isPrimary ? '#fbbf24' : '#34d399';
+                const numDots = 4;
+                const dir = flowVal >= 0 ? 1 : -1;
+                const speed = Math.min(3, Math.abs(flowVal)) * 0.8;
+                const phase = ((state.simTime * speed * dir) % 1 + 1) % 1;
+
+                ctx.fillStyle = particleColor;
+                for (let i = 0; i < numDots; i++) {
+                    const p = (phase + i / numDots) % 1;
+                    const px = left + w * p;
+                    ctx.beginPath();
+                    ctx.arc(px, loopBottom, 3.2, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+
+            // 下部ボックス（1次側：電源記号 / 2次側：デジタル電圧計 V2）
+            const boxW = Math.max(76, w * 0.92);
+            const boxH = 26;
+            ctx.fillStyle = '#0f172a';
+            ctx.strokeStyle = isPrimary ? '#f59e0b' : '#10b981';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.roundRect(cx - boxW / 2, loopBottom - boxH / 2, boxW, boxH, 6);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.font = 'bold 11px "JetBrains Mono", monospace';
+            ctx.textAlign = 'center';
+            if (isPrimary) {
+                ctx.fillStyle = '#fbbf24';
+                const sign = current >= 0 ? '+' : '';
+                ctx.fillText(`I₁:${sign}${current.toFixed(2)}A`, cx, loopBottom + 4);
+            } else {
+                ctx.fillStyle = '#34d399';
+                const sign = voltage >= 0 ? '+' : '';
+                ctx.fillText(`V₂:${sign}${voltage.toFixed(2)}V`, cx, loopBottom + 4);
+            }
+
+            // コイルの巻き線描画（立体感のあるループ）
+            const stepX = w / turns;
+            for (let i = 0; i < turns; i++) {
+                const x1 = left + i * stepX;
+                const x2 = x1 + stepX;
+
+                // 奥側の線（少し暗め）
+                ctx.strokeStyle = color;
+                ctx.globalAlpha = 0.45;
+                ctx.lineWidth = 3.5;
+                ctx.beginPath();
+                ctx.moveTo(x1 + stepX * 0.5, top);
+                ctx.lineTo(x2, bottom);
+                ctx.stroke();
+
+                // 手前側の線（明るく太め）
+                ctx.strokeStyle = wireColor;
+                ctx.globalAlpha = 0.95;
+                ctx.lineWidth = 4;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.moveTo(x1, bottom);
+                ctx.lineTo(x1 + stepX * 0.5, top);
+                ctx.stroke();
+            }
+
+            // 起電力の極性（+ / -）インジケーター（電圧が一定以上のとき強調表示）
+            if (Math.abs(voltage) > 0.15) {
+                const isPos = voltage > 0;
+                ctx.globalAlpha = Math.min(1, Math.abs(voltage) / 2.0);
+                ctx.font = 'bold 13px "JetBrains Mono", monospace';
+
+                // 左端の極性
+                ctx.fillStyle = isPos ? '#fb7185' : '#38bdf8';
+                ctx.fillText(isPos ? '+' : '−', left - 12, bottom - 4);
+
+                // 右端の極性
+                ctx.fillStyle = isPos ? '#38bdf8' : '#fb7185';
+                ctx.fillText(isPos ? '−' : '+', right + 12, bottom - 4);
+            }
+
+            // コイル上部の名称ラベル
+            ctx.globalAlpha = 1;
+            ctx.fillStyle = '#e2e8f0';
+            ctx.font = 'bold 11px "Noto Sans JP", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(label, cx, top - 12);
+
+            ctx.restore();
+        }
+
+        // ==========================================
+        // 5. 3連オシロスコープ描画 (Scope Canvas)
+        // ==========================================
+        function drawOscilloscope() {
+            const canvas = dom.scopeCanvas;
+            const dpr = window.devicePixelRatio || 1;
+            const rect = canvas.getBoundingClientRect();
+            if (rect.width === 0 || rect.height === 0) return;
+
+            if (canvas.width !== Math.floor(rect.width * dpr) || canvas.height !== Math.floor(rect.height * dpr)) {
+                canvas.width = Math.floor(rect.width * dpr);
+                canvas.height = Math.floor(rect.height * dpr);
+            }
+
+            const ctx = canvas.getContext('2d');
+            ctx.save();
+            ctx.scale(dpr, dpr);
+
+            const W = rect.width;
+            const H = rect.height;
+
+            // 背景クリア
+            ctx.fillStyle = '#090d16';
+            ctx.fillRect(0, 0, W, H);
+
+            // レイアウト余白設定
+            const padLeft = 56;
+            const padRight = 18;
+            const padTop = 14;
+            const padBottom = 26;
+            const gapBetween = 16;
+
+            const plotW = W - padLeft - padRight;
+            const totalPlotH = H - padTop - padBottom - gapBetween * 2;
+            const singleH = totalPlotH / 3;
+
+            // 各チャンネルのスケール最大値を決定（見やすくオートスケーリング）
+            const maxI1 = Math.max(5.5, state.I0 * 1.25);
+
+            // 起電力のスケールは理論ピークまたは履歴内の最大値から余裕を持って決定
+            let histMaxV1 = 2.0;
+            let histMaxV2 = 2.0;
+            for (let i = 0; i < state.history.length; i++) {
+                const pt = state.history[i];
+                if (Math.abs(pt.V1) > histMaxV1) histMaxV1 = Math.abs(pt.V1);
+                if (Math.abs(pt.V2) > histMaxV2) histMaxV2 = Math.abs(pt.V2);
+            }
+            // 目盛りをキリ良く丸める
+            const scaleV1 = Math.ceil(histMaxV1 * 1.15);
+            const scaleV2 = Math.ceil(histMaxV2 * 1.15);
+
+            const channels = [
+                {
+                    key: 'I1',
+                    title: '1次電流 I₁(t) [A]',
+                    color: '#fbbf24', // Amber
+                    fillColor: 'rgba(251, 191, 36, 0.12)',
+                    maxVal: maxI1,
+                    unit: 'A',
+                    top: padTop,
+                    height: singleH
+                },
+                {
+                    key: 'V1',
+                    title: '自己誘導起電力 V₁(t) = -L₁(dI₁/dt) [V]',
+                    color: '#fb7185', // Rose
+                    fillColor: 'rgba(251, 113, 133, 0.12)',
+                    maxVal: scaleV1,
+                    unit: 'V',
+                    top: padTop + singleH + gapBetween,
+                    height: singleH
+                },
+                {
+                    key: 'V2',
+                    title: '相互誘導起電力 V₂(t) = -M(dI₁/dt) [V]',
+                    color: '#34d399', // Emerald
+                    fillColor: 'rgba(52, 211, 153, 0.12)',
+                    maxVal: scaleV2,
+                    unit: 'V',
+                    top: padTop + (singleH + gapBetween) * 2,
+                    height: singleH
+                }
+            ];
+
+            const tEnd = state.simTime;
+            const tStart = tEnd - state.timeSpan;
+
+            // 各チャンネルの枠・グリッド・波形を描画
+            channels.forEach((ch, idx) => {
+                const zeroY = ch.top + ch.height / 2;
+
+                // グラフエリア背景
+                ctx.fillStyle = 'rgba(15, 23, 42, 0.65)';
+                ctx.fillRect(padLeft, ch.top, plotW, ch.height);
+
+                // 外枠
+                ctx.strokeStyle = '#1e293b';
+                ctx.lineWidth = 1;
+                ctx.strokeRect(padLeft, ch.top, plotW, ch.height);
+
+                // ゼロ基準線（中心線）
+                ctx.strokeStyle = '#334155';
+                ctx.lineWidth = 1.2;
+                ctx.beginPath();
+                ctx.moveTo(padLeft, zeroY);
+                ctx.lineTo(padLeft + plotW, zeroY);
+                ctx.stroke();
+
+                // 上下の補助グリッド線（+max/2, -max/2）
+                ctx.strokeStyle = 'rgba(51, 65, 85, 0.35)';
+                ctx.setLineDash([3, 3]);
+                ctx.beginPath();
+                ctx.moveTo(padLeft, ch.top + ch.height * 0.25);
+                ctx.lineTo(padLeft + plotW, ch.top + ch.height * 0.25);
+                ctx.moveTo(padLeft, ch.top + ch.height * 0.75);
+                ctx.lineTo(padLeft + plotW, ch.top + ch.height * 0.75);
+                ctx.stroke();
+                ctx.setLineDash([]);
+
+                // 縦の時間グリッド線（0.5秒ごと）
+                const stepSec = state.timeSpan <= 2.0 ? 0.25 : (state.timeSpan <= 4.0 ? 0.5 : 1.0);
+                const firstTick = Math.ceil(tStart / stepSec) * stepSec;
+                for (let tTick = firstTick; tTick <= tEnd; tTick += stepSec) {
+                    const gx = padLeft + ((tTick - tStart) / state.timeSpan) * plotW;
+                    ctx.strokeStyle = 'rgba(51, 65, 85, 0.35)';
+                    ctx.beginPath();
+                    ctx.moveTo(gx, ch.top);
+                    ctx.lineTo(gx, ch.top + ch.height);
+                    ctx.stroke();
+
+                    // 最下段グラフの下に時間目盛りを表示
+                    if (idx === 2 && tTick >= 0) {
+                        ctx.fillStyle = '#64748b';
+                        ctx.font = '10px "JetBrains Mono", monospace';
+                        ctx.textAlign = 'center';
+                        ctx.fillText(`${tTick.toFixed(1)}s`, gx, ch.top + ch.height + 14);
+                    }
+                }
+
+                // Y軸の目盛りラベル（+max, 0, -max）
+                ctx.fillStyle = '#94a3b8';
+                ctx.font = '10px "JetBrains Mono", monospace';
+                ctx.textAlign = 'right';
+                ctx.fillText(`+${ch.maxVal.toFixed(1)}`, padLeft - 6, ch.top + 10);
+                ctx.fillText(`0`, padLeft - 6, zeroY + 3);
+                ctx.fillText(`-${ch.maxVal.toFixed(1)}`, padLeft - 6, ch.top + ch.height - 3);
+
+                // チャンネルタイトル（左上にバッジ表示）
+                ctx.fillStyle = ch.color;
+                ctx.font = 'bold 11px "Noto Sans JP", sans-serif';
+                ctx.textAlign = 'left';
+                ctx.fillText(ch.title, padLeft + 8, ch.top + 15);
+
+                // 波形データの描画
+                if (state.history.length > 1) {
+                    ctx.save();
+                    // クリップ領域設定（枠外へのはみ出し防止）
+                    ctx.beginPath();
+                    ctx.rect(padLeft, ch.top, plotW, ch.height);
+                    ctx.clip();
+
+                    ctx.strokeStyle = ch.color;
+                    ctx.lineWidth = 2.2;
+                    ctx.lineJoin = 'round';
+                    ctx.beginPath();
+
+                    let started = false;
+                    let firstX = padLeft;
+                    let lastX = padLeft;
+
+                    for (let i = 0; i < state.history.length; i++) {
+                        const pt = state.history[i];
+                        if (pt.t < tStart - 0.1) continue;
+
+                        const px = padLeft + ((pt.t - tStart) / state.timeSpan) * plotW;
+                        const val = pt[ch.key];
+                        const py = zeroY - (val / ch.maxVal) * (ch.height * 0.45);
+
+                        if (!started) {
+                            ctx.moveTo(px, py);
+                            firstX = px;
+                            started = true;
+                        } else {
+                            ctx.lineTo(px, py);
+                        }
+                        lastX = px;
+                    }
+                    ctx.stroke();
+
+                    // 波形とゼロ線の間を薄く塗りつぶし
+                    if (started) {
+                        ctx.lineTo(lastX, zeroY);
+                        ctx.lineTo(firstX, zeroY);
+                        ctx.closePath();
+                        ctx.fillStyle = ch.fillColor;
+                        ctx.fill();
+                    }
+
+                    // 最新点に発光ドットを描画
+                    const latestPt = state.history[state.history.length - 1];
+                    const lx = padLeft + ((latestPt.t - tStart) / state.timeSpan) * plotW;
+                    const ly = zeroY - (latestPt[ch.key] / ch.maxVal) * (ch.height * 0.45);
+                    ctx.fillStyle = ch.color;
+                    ctx.beginPath();
+                    ctx.arc(lx, ly, 3.8, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.restore();
+                }
+            });
+
+            // ------------------------------------------
+            // マウスホバー時のクロスヘア＆数値ツールチップ描画
+            // ------------------------------------------
+            if (state.hover.active &&
+                state.hover.x >= padLeft &&
+                state.hover.x <= padLeft + plotW &&
+                state.history.length > 0) {
+
+                const hx = state.hover.x;
+                const hoverTime = tStart + ((hx - padLeft) / plotW) * state.timeSpan;
+
+                // 最も近い時刻のデータ点を二分探索または線形探索で取得
+                let closestPt = null;
+                let minDiff = Infinity;
+                for (let i = 0; i < state.history.length; i++) {
+                    const diff = Math.abs(state.history[i].t - hoverTime);
+                    if (diff < minDiff) {
+                        minDiff = diff;
+                        closestPt = state.history[i];
+                    }
+                }
+
+                if (closestPt && minDiff < 0.15) {
+                    // 垂直ガイドライン
+                    ctx.strokeStyle = 'rgba(226, 232, 240, 0.5)';
+                    ctx.lineWidth = 1;
+                    ctx.setLineDash([4, 4]);
+                    ctx.beginPath();
+                    ctx.moveTo(hx, padTop);
+                    ctx.lineTo(hx, padTop + totalPlotH + gapBetween * 2);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+
+                    // 各波形上の交点マーカー
+                    channels.forEach(ch => {
+                        const zeroY = ch.top + ch.height / 2;
+                        const val = closestPt[ch.key];
+                        const py = zeroY - (val / ch.maxVal) * (ch.height * 0.45);
+                        if (py >= ch.top && py <= ch.top + ch.height) {
+                            ctx.fillStyle = '#ffffff';
+                            ctx.beginPath();
+                            ctx.arc(hx, py, 4, 0, Math.PI * 2);
+                            ctx.fill();
+                            ctx.strokeStyle = ch.color;
+                            ctx.lineWidth = 2;
+                            ctx.stroke();
+                        }
+                    });
+
+                    // フローティングツールチップボックス
+                    const tipW = 148;
+                    const tipH = 76;
+                    let tipX = hx + 12;
+                    if (tipX + tipW > W - 10) {
+                        tipX = hx - tipW - 12;
+                    }
+                    const tipY = Math.max(12, Math.min(H - tipH - 12, state.hover.y - tipH / 2));
+
+                    ctx.fillStyle = 'rgba(15, 23, 42, 0.94)';
+                    ctx.strokeStyle = '#475569';
+                    ctx.lineWidth = 1;
+                    ctx.beginPath();
+                    ctx.roundRect(tipX, tipY, tipW, tipH, 8);
+                    ctx.fill();
+                    ctx.stroke();
+
+                    ctx.font = '11px "JetBrains Mono", monospace';
+                    ctx.textAlign = 'left';
+
+                    ctx.fillStyle = '#94a3b8';
+                    ctx.fillText(`t  = ${closestPt.t.toFixed(2)} s`, tipX + 10, tipY + 18);
+
+                    ctx.fillStyle = '#fbbf24';
+                    ctx.fillText(`I₁ = ${formatSigned(closestPt.I1)} A`, tipX + 10, tipY + 35);
+
+                    ctx.fillStyle = '#fb7185';
+                    ctx.fillText(`V₁ = ${formatSigned(closestPt.V1)} V`, tipX + 10, tipY + 51);
+
+                    ctx.fillStyle = '#34d399';
+                    ctx.fillText(`V₂ = ${formatSigned(closestPt.V2)} V`, tipX + 10, tipY + 67);
+                }
+            }
+
+            ctx.restore();
+        }
+
+        function formatSigned(num) {
+            const sign = num >= 0 ? '+' : '';
+            return `${sign}${num.toFixed(2)}`;
+        }
+
+        // ==========================================
+        // 6. 数値パネルの更新とメインアニメーションループ
+        // ==========================================
+        function updateReadouts() {
+            dom.readoutI1.textContent = formatSigned(state.currentI1);
+            dom.readoutV1.textContent = formatSigned(state.V1);
+            dom.readoutV2.textContent = formatSigned(state.V2);
+
+            dom.peakI1.textContent = state.peakI1.toFixed(2);
+            dom.peakV1.textContent = state.peakV1.toFixed(2);
+            dom.peakV2.textContent = state.peakV2.toFixed(2);
+        }
+
+        let lastTimestamp = null;
+
+        function animate(timestamp) {
+            if (!lastTimestamp) lastTimestamp = timestamp;
+            const rawDt = (timestamp - lastTimestamp) / 1000;
+            lastTimestamp = timestamp;
+
+            // タブ切り替え時などの極端な dt スパイクを制限（最大 0.05秒）
+            const clampedDt = Math.min(rawDt, 0.05);
+
+            if (state.isPlaying && clampedDt > 0) {
+                stepPhysics(clampedDt * state.speed);
+                updateReadouts();
+            }
+
+            drawPhysicsScene();
+            drawOscilloscope();
+
+            requestAnimationFrame(animate);
+        }
+
+        // 初期化と開始
+        window.onload = function () {
+            updateMutualInductance();
+            requestAnimationFrame(animate);
+        };
+    </script>
+</body>
+</html>
