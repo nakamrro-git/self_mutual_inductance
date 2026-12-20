@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>自己誘導と相互誘導</title>
+<meta name="claude:search" content="自己誘導と相互誘導の物理シミュレーター。コイル1の電流を直流、矩形波、三角波、正弦波などに切り替え、コイル1と2の誘導起電力の波形をアニメーションで観察できる。高校物理の電磁誘導の教材。">
+<style>
+/* layout: controls left, coil diagram + 3 stacked scopes on a shared time axis right */
+:root{--bg:#eef1f4;--panel:#fff;--ink:#1c2733;--mute:#5d6b79;--line:#d5dce3;--i:#c2540a;--v1:#1763b6;--v2:#0b8a63;--core:#aeb9c4;--font:"Noto Sans JP",system-ui,sans-serif;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10161d;--panel:#1a232d;--ink:#e6edf3;--mute:#9aabbb;--line:#33404e;--i:#ff9a52;--v1:#64a9f5;--v2:#3fcf9f;--core:#4d5d6d;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#10161d;--panel:#1a232d;--ink:#e6edf3;--mute:#9aabbb;--line:#33404e;--i:#ff9a52;--v1:#64a9f5;--v2:#3fcf9f;--core:#4d5d6d;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 var(--font);padding:16px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+h1{font-size:20px;margin:0 0 2px}.sub{color:var(--mute);margin:0 0 14px;font-size:13px}
+.wrap{display:grid;grid-template-columns:290px minmax(0,1fr);gap:14px;align-items:start;max-width:1200px;margin:auto}
+.col{display:grid;gap:12px;min-width:0}
+h2{font-size:13px;margin:0 0 8px}
+.waves{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+button{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:6px;cursor:pointer}
+button[aria-pressed="true"]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--v1);outline-offset:2px}
+label.s{display:block;margin-top:10px}label.s span{display:flex;justify-content:space-between}
+label.s output{font-variant-numeric:tabular-nums;font-weight:600}
+input[type=range]{width:100%;accent-color:var(--v1);margin:2px 0 0}
+.off{opacity:.38}
+@media(max-width:760px){.wrap{grid-template-columns:minmax(0,1fr)}}
+</style>
+<div class="wrap">
+<div class="col">
+<div><h1>自己誘導と相互誘導</h1><p class="sub">コイル1の電流を変えて、2つのコイルに生じる誘導起電力を見比べる</p></div>
+<div class="panel"><h2>コイル1に流す電流</h2>
+<div class="waves" id="waves">
+<button data-w="dc">直流</button><button data-w="sq">矩形波</button>
+<button data-w="tri" aria-pressed="true">三角波</button><button data-w="sin">正弦波</button>
+<button data-w="trap">台形波</button><button data-w="saw">のこぎり波</button>
+</div>
+<label class="s"><span>最大電流 I₀<output id="oA"></output></span><input type="range" id="A" min="0.2" max="5" step="0.1" value="2"></label>
+<label class="s" id="lT"><span>周期 T<output id="oT"></output></span><input type="range" id="T" min="10" max="100" step="5" value="40"></label>
+<label class="s" id="lR"><span>立ち上がり時間 (周期比)<output id="oR"></output></span><input type="range" id="R" min="1" max="20" step="1" value="5"></label>
+</div>
+<div class="panel"><h2>コイル</h2>
+<label class="s" style="margin-top:0"><span>自己インダクタンス L₁<output id="oL1"></output></span><input type="range" id="L1" min="10" max="300" step="10" value="100"></label>
+<label class="s"><span>自己インダクタンス L₂<output id="oL2"></output></span><input type="range" id="L2" min="10" max="300" step="10" value="50"></label>
+<label class="s"><span>結合係数 k<output id="oK"></output></span><input type="range" id="K" min="0" max="1" step="0.05" value="0.8"></label>
+<p style="margin:8px 0">相互インダクタンス M = k√(L₁L₂) = <b id="oM"></b></p>
+<div class="waves"><button id="same" aria-pressed="true">同じ向きに巻く</button><button id="rev" aria-pressed="false">逆向きに巻く</button></div>
+</div>
+</div>
+<div class="col">
+<style>
+#svg{display:block;width:100%;max-width:620px;margin:auto;height:auto}
+#svg text{fill:var(--ink);font-size:13px}
+.msg{text-align:center;min-height:3.2em;margin:4px 0 6px}
+.play{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.play input{flex:1;min-width:120px;width:auto}
+</style>
+<div class="panel">
+<svg id="svg" viewBox="0 0 620 230" role="img" aria-label="鉄心に巻かれた2つのコイル"></svg>
+<p class="msg" id="msg"></p>
+<div class="play"><button id="pp">⏸ 一時停止</button><input type="range" id="scrub" min="0" max="1" step="0.001" value="0" aria-label="時刻"><button id="spd">速さ ×1</button></div>
+</div>
+<style>
+.sc h2{display:flex;justify-content:space-between;gap:8px;margin:0;flex-wrap:wrap}
+.sc h2 b{font-variant-numeric:tabular-nums}
+.sc canvas{display:block;width:100%;height:165px;touch-action:pan-y;cursor:ew-resize}
+</style>
+<div class="panel sc"><h2 style="color:var(--i)"><span>コイル1の電流 I₁ [A]</span><b id="rI"></b></h2><canvas id="cI"></canvas></div>
+<div class="panel sc"><h2 style="color:var(--v1)"><span>自己誘導 V₁ = −L₁ dI₁/dt [V]</span><b id="r1"></b></h2><canvas id="c1"></canvas></div>
+<div class="panel sc"><h2 style="color:var(--v2)"><span>相互誘導 V₂ = ∓M dI₁/dt [V]</span><b id="r2"></b></h2><canvas id="c2"></canvas></div>
+<style>.note{color:var(--mute);font-size:12.5px}.note p{margin:4px 0}</style>
+<div class="note">
+<p>V₁ と V₂ のグラフは同じ縦軸目盛りなので、大きさをそのまま比べられます。同じ向きの巻き方では V₂ = −M dI₁/dt、逆向きでは V₂ = +M dI₁/dt としています。</p>
+<p>V₁ は I₁ の正の向きを正とした起電力です。コイル2は開放（電流 0）、抵抗や損失のない理想的なコイルとしています。</p>
+<p>矩形波などの急な変化は、有限の立ち上がり時間をもつ直線として計算しています。時間を短くするほど起電力のパルスは高くなります。</p>
+</div>
+</div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+let wave='tri',sign=1,t=0,playing=!matchMedia('(prefers-reduced-motion:reduce)').matches,speed=1,p={};
+function shape(x){ // x: phase 0..1 -> [current/I0, d/dphase]
+ x=((x%1)+1)%1;const r=p.R;
+ switch(wave){
+ case'dc':return[1,0];
+ case'sin':return[Math.sin(2*Math.PI*x),2*Math.PI*Math.cos(2*Math.PI*x)];
+ case'tri':return x<.25?[4*x,4]:x<.75?[2-4*x,-4]:[4*x-4,4];
+ case'trap':return x<.2?[5*x,5]:x<.5?[1,0]:x<.7?[1-5*(x-.5),-5]:[0,0];
+ case'saw':return x<1-r?[-1+2*x/(1-r),2/(1-r)]:[1-2*(x-1+r)/r,-2/r];
+ case'sq':{const h=r/2;
+  if(x<h)return[x/h,1/h];if(x>1-h)return[(x-1)/h,1/h];
+  if(x<.5-h)return[1,0];if(x<.5+h)return[(.5-x)/h,-1/h];return[-1,0];}
+ }}
+function at(ph){const[s,d]=shape(ph),di=p.A*d/(p.T/1000);return{I:p.A*s,di,V1:-p.L1/1000*di,V2:-sign*p.M/1000*di}}
+let range={};
+function update(){
+ p={A:+A.value,T:+T.value,R:R.value/100,L1:+L1.value,L2:+L2.value,k:+K.value};
+ p.M=p.k*Math.sqrt(p.L1*p.L2);
+ oA.value=p.A.toFixed(1)+' A';oT.value=p.T+' ms';oR.value=R.value+' %';
+ oL1.value=p.L1+' mH';oL2.value=p.L2+' mH';oK.value=p.k.toFixed(2);$('oM').textContent=p.M.toFixed(1)+' mH';
+ lT.classList.toggle('off',wave=='dc');lR.classList.toggle('off',!['sq','saw'].includes(wave));
+ let m=0;for(let n=0;n<2000;n++){const q=at((n+.5)/2000);m=Math.max(m,Math.abs(q.V1),Math.abs(q.V2))}
+ range.I=nice(p.A);range.V=nice(m||10);
+}
+function nice(v){const e=10**Math.floor(Math.log10(v));for(const c of[1,1.5,2,3,4,5,6,8,10])if(c*e>=v*1.05)return c*e;return 10*e}
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+function plot(id,key,color,max){
+ const c=$(id),w=c.clientWidth,h=c.clientHeight,d=devicePixelRatio||1;
+ if(c.width!=Math.round(w*d)||c.height!=Math.round(h*d)){c.width=Math.round(w*d);c.height=Math.round(h*d)}
+ const g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);
+ const l=48,rr=12,tp=12,b=22,W=w-l-rr,H=h-tp-b,X=u=>l+u/2*W,Y=v=>tp+H/2-v/max*H/2;
+ g.font='11px system-ui';g.lineWidth=1;
+ for(let n=-2;n<=2;n++){const y=Y(max*n/2);g.strokeStyle=css(n?'--line':'--mute');g.beginPath();g.moveTo(l,y);g.lineTo(l+W,y);g.stroke();
+  g.fillStyle=css('--mute');g.textAlign='right';g.textBaseline='middle';g.fillText(+(max*n/2).toPrecision(3),l-6,y)}
+ for(let n=0;n<=8;n++){const x=X(n/4);g.strokeStyle=css('--line');g.beginPath();g.moveTo(x,tp);g.lineTo(x,tp+H);g.stroke();
+  if(n%2==0&&wave!='dc'){g.textAlign=n==8?'right':'center';g.textBaseline='top';g.fillText(+(n/4*p.T).toFixed(1)+(n==8?' ms':''),x,tp+H+6)}}
+ g.strokeStyle=css(color);g.lineWidth=2.2;g.lineJoin='round';g.beginPath();
+ const N=2400;for(let n=0;n<=N;n++){const u=2*n/N,v=at(u+1e-9)[key];n?g.lineTo(X(u),Y(v)):g.moveTo(X(u),Y(v))}
+ g.stroke();
+ const x=X(t),q=at(t)[key];g.strokeStyle=css('--ink');g.lineWidth=1;g.setLineDash([4,3]);
+ g.beginPath();g.moveTo(x,tp);g.lineTo(x,tp+H);g.stroke();g.setLineDash([]);
+ g.fillStyle=css(color);g.beginPath();g.arc(x,Y(q),5,0,7);g.fill();
+}
+// coil diagram
+let s='<rect x="125" y="48" width="370" height="130" rx="10" fill="none" stroke="var(--core)" stroke-width="30"/><g id="flux"></g>';
+for(const[cx,col]of[[125,'--v1'],[495,'--v2']])for(let n=0;n<7;n++)s+=`<ellipse cx="${cx}" cy="${77+n*12}" rx="31" ry="8" fill="none" stroke="var(${col})" stroke-width="3.5"/>`;
+s+='<path id="w1" d="M94 77H30V149H94" fill="none" stroke="var(--i)" stroke-width="2"/><path id="dots" d="M94 77H30V149H94" fill="none" stroke="var(--i)" stroke-width="7" stroke-linecap="round" stroke-dasharray="0 22"/><circle cx="30" cy="113" r="19" fill="var(--panel)" stroke="var(--i)" stroke-width="2"/><text x="30" y="118" text-anchor="middle">電源</text>';
+s+='<path d="M526 77H590V149H526" fill="none" stroke="var(--v2)" stroke-width="2"/><circle cx="590" cy="113" r="19" fill="var(--panel)" stroke="var(--v2)" stroke-width="2"/><text x="590" y="118" text-anchor="middle">V</text>';
+s+='<text x="125" y="220" text-anchor="middle">コイル1</text><text x="495" y="220" text-anchor="middle">コイル2</text><text x="310" y="112" text-anchor="middle" id="ft"></text>';
+const bar=(x,label,col,id)=>`<rect x="${x-10}" y="72" width="20" height="70" rx="3" fill="var(--panel)" stroke="var(--line)"/><line x1="${x-14}" x2="${x+14}" y1="107" y2="107" stroke="var(--mute)"/><rect id="${id}" x="${x-10}" width="20" fill="var(${col})"/><text x="${x}" y="158" text-anchor="middle" style="font-size:12px">${label}</text>`;
+s+=bar(190,'V₁','--v1','b1')+bar(430,'V₂','--v2','b2');
+$('svg').innerHTML=s;
+let fx='';for(let n=0;n<4;n++)fx+=`<rect x="${116+n*6}" y="${39+n*6}" width="${388-n*12}" height="${148-n*12}" rx="10" fill="none" stroke="var(--i)" stroke-width="1.6" stroke-dasharray="10 7" class="fl"/>`;
+$('flux').innerHTML=fx;
+const fmt=v=>(Math.abs(v)<.005?0:v).toFixed(Math.abs(v)<10?2:1);
+let flow=0,last=performance.now();
+function frame(now){
+ const dt=Math.min(.05,(now-last)/1000);last=now;
+ if(playing){t=(t+dt*speed/4)%2;$('scrub').value=t/2}
+ const q=at(t);
+ plot('cI','I','--i',range.I);plot('c1','V1','--v1',range.V);plot('c2','V2','--v2',range.V);
+ rI.textContent=fmt(q.I)+' A';r1.textContent=fmt(q.V1)+' V';r2.textContent=fmt(q.V2)+' V';
+ if(playing)flow-=q.I/p.A*dt*55;
+ dots.setAttribute('stroke-dashoffset',flow);
+ dots.style.opacity=Math.abs(q.I)<.01?0:1;
+ for(const e of document.querySelectorAll('.fl')){e.setAttribute('stroke-dashoffset',flow);e.style.opacity=Math.abs(q.I)/p.A*p.k*.75+Math.abs(q.I)/p.A*.2}
+ ft.textContent=Math.abs(q.I)<.02?'磁束 0':q.I>0?'磁束 Φ ↻':'磁束 Φ ↺';
+ for(const[id,v]of[['b1',q.V1],['b2',q.V2]]){const hh=Math.min(1,Math.abs(v)/range.V)*35,e=$(id);e.setAttribute('height',hh);e.setAttribute('y',v>0?107-hh:107)}
+ $('msg').innerHTML=Math.abs(q.di)<1e-6?'電流が変化していない (dI₁/dt = 0)<br>→ 磁束も変わらないので、<b>どちらにも起電力は生じない</b>':
+  `dI₁/dt = ${q.di>0?'+':''}${Math.round(q.di)} A/s （電流は${q.di>0?'正':'負'}の向きに変化中）<br>→ コイル1には<b>変化を妨げる${q.V1>0?'正':'負'}の起電力</b>、コイル2には${p.M?`<b>${q.V2>0?'正':'負'}の起電力</b>`:'起電力なし (k = 0)'}`;
+ requestAnimationFrame(frame);
+}
+$('waves').onclick=e=>{const b=e.target.closest('button');if(!b)return;wave=b.dataset.w;for(const x of $('waves').children)x.setAttribute('aria-pressed',x==b);update()};
+for(const id of['A','T','R','L1','L2','K'])$(id).oninput=update;
+function setSign(v){sign=v;same.setAttribute('aria-pressed',v>0);rev.setAttribute('aria-pressed',v<0);update()}
+same.onclick=()=>setSign(1);rev.onclick=()=>setSign(-1);
+function setPlay(v){playing=v;pp.textContent=v?'⏸ 一時停止':'▶ 再生'}
+pp.onclick=()=>setPlay(!playing);setPlay(playing);
+spd.onclick=()=>{speed={1:2,2:.25,.25:.5,.5:1}[speed];spd.textContent='速さ ×'+speed};
+scrub.oninput=()=>{setPlay(false);t=scrub.value*2};
+for(const c of document.querySelectorAll('canvas')){
+ const go=e=>{const r=c.getBoundingClientRect();setPlay(false);t=Math.max(0,Math.min(2,(e.clientX-r.left-48)/(r.width-60)*2));scrub.value=t/2};
+ c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);go(e)};
+ c.onpointermove=e=>{if(c.hasPointerCapture(e.pointerId))go(e)};
+}
+update();requestAnimationFrame(frame);
+</script>
+</body>
+</html>
